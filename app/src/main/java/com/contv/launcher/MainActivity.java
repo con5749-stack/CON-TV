@@ -58,7 +58,7 @@ int dp(float n) {
         LinearLayout header = new LinearLayout(this);
 
         TextView title = new TextView(this);
-        title.setText("CON TV");
+        title.setText("");
         title.setTextSize(34);
         title.setTextColor(Color.WHITE);
         header.addView(title,
@@ -69,14 +69,16 @@ int dp(float n) {
         clock.setFormat12Hour("HH:mm");
         clock.setTextColor(Color.WHITE);
         clock.setTextSize(22);
-        header.addView(clock);
+        header.addView(clock, 0);
+        title.setVisibility(View.INVISIBLE);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         Button settings = new Button(this);
         settings.setText("⚙");
         settings.setTextColor(Color.WHITE);
         settings.setFocusable(true);
-        settings.setBackground(bg(0xff242424, Color.TRANSPARENT));
+        settings.setBackground(roundControl(0xff242424, Color.TRANSPARENT));
         settings.setOnFocusChangeListener((v, focused) ->
-            v.setBackground(bg(0xff242424,
+            v.setBackground(roundControl(0xff242424,
                 focused ? Color.WHITE : Color.TRANSPARENT)));
         settings.setOnClickListener(v -> {
             try {
@@ -96,9 +98,9 @@ int dp(float n) {
         manage.setText("Apps");
         manage.setTextColor(Color.WHITE);
         manage.setFocusable(true);
-        manage.setBackground(bg(0xff242424, Color.TRANSPARENT));
+        manage.setBackground(roundControl(0xff242424, Color.TRANSPARENT));
         manage.setOnFocusChangeListener((v, focused) ->
-            v.setBackground(bg(0xff242424,
+            v.setBackground(roundControl(0xff242424,
                 focused ? Color.WHITE : Color.TRANSPARENT)));
         manage.setOnClickListener(v -> {
             new android.app.AlertDialog.Builder(this)
@@ -121,10 +123,10 @@ int dp(float n) {
         wallpaper.setText("Theme");
         wallpaper.setTextColor(Color.WHITE);
         wallpaper.setFocusable(true);
-        wallpaper.setBackground(bg(0xff242424, Color.TRANSPARENT));
+        wallpaper.setBackground(roundControl(0xff242424, Color.TRANSPARENT));
 
         wallpaper.setOnFocusChangeListener((v, focused) ->
-            v.setBackground(bg(0xff242424,
+            v.setBackground(roundControl(0xff242424,
                 focused ? Color.WHITE : Color.TRANSPARENT)));
 
         wallpaper.setOnClickListener(v -> {
@@ -156,10 +158,10 @@ int dp(float n) {
         layout.setText("Layout");
         layout.setTextColor(Color.WHITE);
         layout.setFocusable(true);
-        layout.setBackground(bg(0xff242424, Color.TRANSPARENT));
+        layout.setBackground(roundControl(0xff242424, Color.TRANSPARENT));
 
         layout.setOnFocusChangeListener((v, focused) ->
-            layout.setBackground(bg(0xff242424,
+            layout.setBackground(roundControl(0xff242424,
                 focused ? Color.WHITE : Color.TRANSPARENT)));
 
         layout.setOnClickListener(v -> {
@@ -191,10 +193,38 @@ int dp(float n) {
         });
 
         header.addView(layout);
+
+        Button[] controls = {
+            settings, manage, wallpaper, layout
+        };
+
+        for (Button control : controls) {
+            control.setAllCaps(false);
+            control.setMinHeight(0);
+            control.setMinimumHeight(0);
+            control.setMinWidth(0);
+            control.setMinimumWidth(0);
+            control.setPadding(dp(14), 0, dp(14), 0);
+            control.setGravity(Gravity.CENTER);
+            control.setTextSize(14);
+
+            LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(
+                    control == settings ? dp(44) : -2,
+                    dp(44));
+
+            lp.setMargins(dp(6), 0, 0, 0);
+            control.setLayoutParams(lp);
+        }
+
+        settings.setPadding(0, 0, 0, 0);
+        settings.setTextSize(22);
+        
 root.addView(header);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Apps");
+        subtitle.setText("");
+        subtitle.setVisibility(View.GONE);
         subtitle.setTextColor(0xffaab5c8);
         subtitle.setTextSize(13);
         subtitle.setPadding(0, 0, 0, dp(12));
@@ -325,9 +355,11 @@ root.addView(header);
             }});
 
 
+            final CharSequence cachedAppLabel = info.loadLabel(pm);
+
             tile.setOnFocusChangeListener((v, focused) -> {
                 if (focused) {
-                    topShelf.setText(info.loadLabel(pm));
+                    topShelf.setText(cachedAppLabel);
                     
                     if (getPreferences(0)
                         .getInt("wallpaper", 5) == 5) {
@@ -348,7 +380,10 @@ String appPackage = pkg.toLowerCase();
                         dynamicColor = 0xff125c36;
 
                     
-                    android.graphics.drawable.Drawable previous =
+                    if (lastDynamicColor != dynamicColor) {
+                lastDynamicColor = dynamicColor;
+
+                android.graphics.drawable.Drawable previous =
                         root.getBackground();
 
                     GradientDrawable next =
@@ -373,27 +408,32 @@ String appPackage = pkg.toLowerCase();
                                     previous, next
                                 });
                         root.setBackground(transition);
-                        transition.startTransition(350);
+                        transition.startTransition(180);
                     } else {
                         root.setBackground(next);
                     }
+                }
                     }
 
 
 
-                    topShelf.setAlpha(0.3f);
+                    if (topShelf.getVisibility() == View.VISIBLE) {
+                topShelf.animate().cancel();
+                topShelf.setAlpha(0.6f);
                     topShelf.animate().alpha(1f)
-                        .setDuration(220).start();
+                        .setDuration(120).start();
+                }
                 }
 
                 v.setBackground(bg(
                     focused ? 0xff454545 : 0xff242424,
                     focused ? Color.WHITE : Color.TRANSPARENT
                 ));
+                v.animate().cancel();
                 v.animate()
                     .scaleX(focused ? 1.08f : 1f)
                     .scaleY(focused ? 1.08f : 1f)
-                    .setDuration(180).start();
+                    .setDuration(120).start();
                 v.setTranslationZ(focused ? dp(8) : 0);
             });
 
@@ -600,4 +640,12 @@ tile.setOnClickListener(v -> {
     }
 
     private boolean liveMoving = false;
+
+    private int lastDynamicColor = 0;
+
+    private GradientDrawable roundControl(int color, int stroke) {
+        GradientDrawable d = bg(color, stroke);
+        d.setCornerRadius(dp(100));
+        return d;
+    }
 }
