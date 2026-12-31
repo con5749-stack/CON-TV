@@ -102,22 +102,45 @@ int dp(float n) {
         manage.setOnFocusChangeListener((v, focused) ->
             v.setBackground(roundControl(0xff242424,
                 focused ? Color.WHITE : Color.TRANSPARENT)));
-        manage.setOnClickListener(v -> {
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Manage apps")
-                .setItems(new String[]{"Restore all hidden apps"}, (d, w) -> {
-                    android.content.SharedPreferences prefs = getPreferences(0);
-                    android.content.SharedPreferences.Editor editor = prefs.edit();
-                    for (String key : prefs.getAll().keySet()) {
-                        if (key.startsWith("hidden_")) editor.remove(key);
-                    }
-                    editor.apply();
-                    recreate();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-        });
-        header.addView(manage);
+        
+manage.setOnClickListener(v -> {
+    new android.app.AlertDialog.Builder(this)
+        .setTitle("App Manager")
+        .setItems(new String[]{
+            "Hidden apps",
+            "Restore all hidden apps",
+            "Manage installed apps"
+        }, (d, w) -> {
+
+            if (w == 0) {
+                showHiddenApps();
+            } else if (w == 1) {
+                android.content.SharedPreferences prefs =
+                    getPreferences(0);
+                android.content.SharedPreferences.Editor editor =
+                    prefs.edit();
+
+                for (String key : prefs.getAll().keySet()) {
+                    if (key.startsWith("hidden_"))
+                        editor.remove(key);
+                }
+                editor.apply();
+                recreate();
+            } else {
+                try {
+                    startActivity(new Intent(
+                        android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
+                } catch (Exception e) {
+                    startActivity(new Intent(
+                        android.provider.Settings.ACTION_SETTINGS));
+                }
+            }
+        })
+        .setNegativeButton("Cancel", null)
+        .show();
+});
+
+header.addView(manage);
 
         Button wallpaper = new Button(this);
         wallpaper.setText("Theme");
@@ -194,6 +217,55 @@ int dp(float n) {
 
         header.addView(layout);
 
+Button system = new Button(this);
+system.setText("System");
+system.setTextColor(Color.WHITE);
+system.setAllCaps(false);
+system.setFocusable(true);
+system.setBackground(roundControl(0xff242424, Color.TRANSPARENT));
+
+system.setOnFocusChangeListener((v, focused) ->
+    v.setBackground(bg(0xff242424,
+        focused ? Color.WHITE : Color.TRANSPARENT)));
+
+system.setOnClickListener(v -> {
+    android.app.ActivityManager am =
+        (android.app.ActivityManager)
+        getSystemService(ACTIVITY_SERVICE);
+
+    android.app.ActivityManager.MemoryInfo mem =
+        new android.app.ActivityManager.MemoryInfo();
+
+    am.getMemoryInfo(mem);
+
+    double total = mem.totalMem / 1073741824.0;
+    double free = mem.availMem / 1073741824.0;
+    double used = 100.0 *
+        (mem.totalMem - mem.availMem) / mem.totalMem;
+
+    android.os.StatFs disk = new android.os.StatFs(
+        android.os.Environment.getDataDirectory().getPath());
+
+    String stats = String.format(java.util.Locale.US,
+        "Total RAM: %.2f GB\n" +
+        "Available RAM: %.2f GB\n" +
+        "Used RAM: %.0f%%\n\n" +
+        "Total storage: %.2f GB\n" +
+        "Free storage: %.2f GB",
+        total, free, used,
+        disk.getTotalBytes() / 1073741824.0,
+        disk.getAvailableBytes() / 1073741824.0);
+
+    new android.app.AlertDialog.Builder(this)
+        .setTitle("CON TV System Monitor")
+        .setMessage(stats)
+        .setPositiveButton("OK", null)
+        .show();
+});
+
+header.addView(system);
+
+
         Button[] controls = {
             settings, manage, wallpaper, layout
         };
@@ -249,6 +321,10 @@ root.addView(header);
             new LinearLayout.LayoutParams(-1, dp(135)));
 
         ScrollView scroll = new ScrollView(this);
+scroll.setSmoothScrollingEnabled(true);
+scroll.setVerticalScrollBarEnabled(false);
+scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
         scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(false);
 
@@ -313,23 +389,49 @@ root.addView(header);
 
             
             ImageView image = new ImageView(this);
-            android.graphics.drawable.Drawable banner = null;
+            
+String cacheKey = pkg + "/" + info.activityInfo.name;
+android.graphics.drawable.Drawable.ConstantState cached =
+    bannerCache.get(cacheKey);
+android.graphics.drawable.Drawable banner =
+    cached != null ? cached.newDrawable(getResources()).mutate() : null;
+
 
             try {
-                banner = pm.getActivityBanner(
+                if (banner == null) banner = pm.getActivityBanner(
                     new android.content.ComponentName(
                         pkg, info.activityInfo.name));
                 if (banner == null)
                     banner = pm.getApplicationBanner(pkg);
             } catch (Exception ignored) {}
 
-            if (banner != null) {
+            
+if (banner != null && banner.getConstantState() != null) {
+    bannerCache.put(cacheKey, banner.getConstantState());
+}
+if (banner != null) {
+
                 image.setImageDrawable(banner);
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 tile.addView(image,
                     new LinearLayout.LayoutParams(-1, -1));
             } else {
-                image.setImageDrawable(info.loadIcon(pm));
+                
+String iconKey = "icon:" + cacheKey;
+android.graphics.drawable.Drawable.ConstantState iconState =
+    bannerCache.get(iconKey);
+
+android.graphics.drawable.Drawable appIcon =
+    iconState != null
+        ? iconState.newDrawable(getResources()).mutate()
+        : info.loadIcon(pm);
+
+if (appIcon != null && appIcon.getConstantState() != null) {
+    bannerCache.put(iconKey, appIcon.getConstantState());
+}
+
+image.setImageDrawable(appIcon);
+
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 tile.addView(image,
                     new LinearLayout.LayoutParams(width * 3 / 5, width * 5 / 16));
@@ -648,4 +750,51 @@ tile.setOnClickListener(v -> {
         d.setCornerRadius(dp(100));
         return d;
     }
+
+private static final android.util.LruCache<String,
+    android.graphics.drawable.Drawable.ConstantState>
+    bannerCache = new android.util.LruCache<>(24);
+
+private void showHiddenApps() {
+    java.util.ArrayList<String> names =
+        new java.util.ArrayList<>();
+    java.util.ArrayList<String> keys =
+        new java.util.ArrayList<>();
+
+    for (String key : getPreferences(0).getAll().keySet()) {
+        if (!key.startsWith("hidden_")) continue;
+        if (!getPreferences(0).getBoolean(key, false)) continue;
+
+        String pkg = key.substring(7);
+        String name = pkg;
+
+        try {
+            name = getPackageManager().getApplicationLabel(
+                getPackageManager().getApplicationInfo(pkg, 0)
+            ).toString();
+        } catch (Exception ignored) {}
+
+        names.add(name);
+        keys.add(key);
+    }
+
+    if (names.isEmpty()) {
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Hidden apps")
+            .setMessage("No hidden apps")
+            .setPositiveButton("OK", null)
+            .show();
+        return;
+    }
+
+    new android.app.AlertDialog.Builder(this)
+        .setTitle("Select app to restore")
+        .setItems(names.toArray(new String[0]), (d, w) -> {
+            getPreferences(0).edit()
+                .remove(keys.get(w)).apply();
+            recreate();
+        })
+        .setNegativeButton("Cancel", null)
+        .show();
+}
 }
