@@ -360,7 +360,7 @@ String appPackage = pkg.toLowerCase();
                         getPreferences(0).getBoolean("fav_" + pkg, false)
                             ? "Remove from favorites"
                             : "Add to favorites",
-                        "Move app", "Hide app"
+                        "Move app", "Move to position", "Hide app"
                     }, (dialog, which) -> {
                         if (which == 0) {
                             boolean fav = getPreferences(0)
@@ -373,6 +373,16 @@ String appPackage = pkg.toLowerCase();
 
                         
                 if (which == 1) {
+                    liveMoving = true;
+                    tile.requestFocus();
+                    tile.setAlpha(0.65f);
+                    Toast.makeText(this,
+                        "Arrows: Move | OK: Save | BACK: Cancel",
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                if (which == 2) {
                     ArrayList<String> packages = new ArrayList<>();
                     ArrayList<String> names = new ArrayList<>();
 
@@ -446,6 +456,82 @@ tile.setOnClickListener(v -> {
 
             grid.addView(tile, p);
             tiles.add(tile);
+            tile.setTag(pkg);
+
+            tile.setOnKeyListener((view, key, event) -> {
+                if (!liveMoving) return false;
+
+                if (event.getAction() !=
+                    android.view.KeyEvent.ACTION_DOWN)
+                    return true;
+
+                int current = tiles.indexOf(tile);
+                int target = current;
+
+                switch (key) {
+                    case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
+                        if (current % 5 > 0) target--;
+                        break;
+                    case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+                        if (current % 5 < 4) target++;
+                        break;
+                    case android.view.KeyEvent.KEYCODE_DPAD_UP:
+                        target -= 5;
+                        break;
+                    case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                        target += 5;
+                        break;
+                    case android.view.KeyEvent.KEYCODE_BACK:
+                        liveMoving = false;
+                        recreate();
+                        return true;
+                    case android.view.KeyEvent.KEYCODE_DPAD_CENTER:
+                    case android.view.KeyEvent.KEYCODE_ENTER:
+                        android.content.SharedPreferences.Editor ed =
+                            getPreferences(0).edit();
+
+                        for (int j = 0; j < tiles.size(); j++)
+                            ed.putInt("pos_" +
+                                tiles.get(j).getTag(), j);
+
+                        ed.apply();
+                        liveMoving = false;
+                        recreate();
+                        return true;
+                    default:
+                        return true;
+                }
+
+                if (target >= 0 && target < tiles.size()
+                    && target != current) {
+
+                    View other = tiles.get(target);
+
+                    boolean sameGroup =
+                        getPreferences(0).getBoolean(
+                            "fav_" + tile.getTag(), false)
+                        == getPreferences(0).getBoolean(
+                            "fav_" + other.getTag(), false);
+
+                    if (!sameGroup) return true;
+
+                    GridLayout.LayoutParams first =
+                        (GridLayout.LayoutParams) tile.getLayoutParams();
+
+                    GridLayout.LayoutParams second =
+                        (GridLayout.LayoutParams) other.getLayoutParams();
+
+                    tile.setLayoutParams(second);
+                    other.setLayoutParams(first);
+
+                    java.util.Collections.swap(
+                        tiles, current, target);
+
+                    grid.requestLayout();
+                }
+
+                return true;
+            });
         }
 
         for (int i = 0; i < tiles.size(); i++) {
@@ -466,4 +552,6 @@ tile.setOnClickListener(v -> {
             tiles.get(0).post(() -> tiles.get(0).requestFocus());
         }
     }
+
+    private boolean liveMoving = false;
 }
