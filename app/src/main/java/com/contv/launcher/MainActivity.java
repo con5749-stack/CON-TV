@@ -148,6 +148,49 @@ int dp(float n) {
         });
 
         header.addView(wallpaper);
+
+        final int columns = Math.max(4, Math.min(6,
+            getPreferences(0).getInt("columns", 5)));
+
+        Button layout = new Button(this);
+        layout.setText("Layout");
+        layout.setTextColor(Color.WHITE);
+        layout.setFocusable(true);
+        layout.setBackground(bg(0xff242424, Color.TRANSPARENT));
+
+        layout.setOnFocusChangeListener((v, focused) ->
+            layout.setBackground(bg(0xff242424,
+                focused ? Color.WHITE : Color.TRANSPARENT)));
+
+        layout.setOnClickListener(v -> {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Home screen layout")
+                .setItems(new String[]{
+                    "Large - 4 apps",
+                    "Standard - 5 apps",
+                    "Compact - 6 apps",
+                    getPreferences(0).getBoolean("shelf", true)
+                        ? "Hide Top Shelf"
+                        : "Show Top Shelf"
+                }, (dialog, which) -> {
+                    if (which < 3) {
+                        getPreferences(0).edit()
+                            .putInt("columns", which + 4)
+                            .apply();
+                    } else {
+                        getPreferences(0).edit()
+                            .putBoolean("shelf",
+                                !getPreferences(0)
+                                .getBoolean("shelf", true))
+                            .apply();
+                    }
+                    recreate();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+        });
+
+        header.addView(layout);
 root.addView(header);
 
         TextView subtitle = new TextView(this);
@@ -169,6 +212,9 @@ root.addView(header);
         topShelf.setFocusable(false);
         topShelf.setPadding(dp(20), dp(8), dp(20), dp(8));
 
+        topShelf.setVisibility(
+            getPreferences(0).getBoolean("shelf", true)
+                ? View.VISIBLE : View.GONE);
         root.addView(topShelf,
             new LinearLayout.LayoutParams(-1, dp(135)));
 
@@ -177,7 +223,7 @@ root.addView(header);
         scroll.setVerticalScrollBarEnabled(false);
 
         GridLayout grid = new GridLayout(this);
-        grid.setColumnCount(5);
+        grid.setColumnCount(columns);
         grid.setClipChildren(false);
         grid.setClipToPadding(false);
         scroll.addView(grid);
@@ -213,7 +259,7 @@ root.addView(header);
         HashSet<String> seen = new HashSet<>();
 
         int width = (getResources().getDisplayMetrics()
-            .widthPixels - dp(72)) / 5 - dp(16);
+            .widthPixels - dp(72)) / columns - dp(16);
 
         for (ResolveInfo info : apps) {
 
@@ -447,8 +493,8 @@ tile.setOnClickListener(v -> {
             int i = tiles.size();
             GridLayout.LayoutParams p =
                 new GridLayout.LayoutParams(
-                    GridLayout.spec(i / 5),
-                    GridLayout.spec(i % 5));
+                    GridLayout.spec(i / columns),
+                    GridLayout.spec(i % columns));
 
             p.width = width;
             p.height = width * 9 / 16;
@@ -470,16 +516,16 @@ tile.setOnClickListener(v -> {
 
                 switch (key) {
                     case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
-                        if (current % 5 > 0) target--;
+                        if (current % columns > 0) target--;
                         break;
                     case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
-                        if (current % 5 < 4) target++;
+                        if (current % columns < columns - 1) target++;
                         break;
                     case android.view.KeyEvent.KEYCODE_DPAD_UP:
-                        target -= 5;
+                        target -= columns;
                         break;
                     case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
-                        target += 5;
+                        target += columns;
                         break;
                     case android.view.KeyEvent.KEYCODE_BACK:
                         liveMoving = false;
@@ -536,14 +582,14 @@ tile.setOnClickListener(v -> {
 
         for (int i = 0; i < tiles.size(); i++) {
             View v = tiles.get(i);
-            if (i % 5 > 0)
+            if (i % columns > 0)
                 v.setNextFocusLeftId(tiles.get(i-1).getId());
-            if (i % 5 < 4 && i+1 < tiles.size())
+            if (i % columns < columns - 1 && i+1 < tiles.size())
                 v.setNextFocusRightId(tiles.get(i+1).getId());
-            if (i >= 5)
-                v.setNextFocusUpId(tiles.get(i-5).getId());
-            if (i+5 < tiles.size())
-                v.setNextFocusDownId(tiles.get(i+5).getId());
+            if (i >= columns)
+                v.setNextFocusUpId(tiles.get(i-columns).getId());
+            if (i+columns < tiles.size())
+                v.setNextFocusDownId(tiles.get(i+columns).getId());
         }
 
         setContentView(root);
