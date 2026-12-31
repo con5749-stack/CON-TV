@@ -3,84 +3,467 @@ package com.contv.launcher;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.content.pm.*;
 import android.graphics.Color;
+import android.graphics.drawable.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
 
 public class MainActivity extends Activity {
 
-    LinearLayout root;
+    
+    int[] wallpaperColors() {
+        switch (getPreferences(0).getInt("wallpaper", 5)) {
+            case 1:
+                return new int[]{0xff182848, 0xff050914};
+            case 2:
+                return new int[]{0xff134e5e, 0xff071e26};
+            case 3:
+                return new int[]{0xff42275a, 0xff10091c};
+            case 4:
+                return new int[]{0xff434343, 0xff111111};
+            default:
+                return new int[]{0xff000000, 0xff000000};
+        }
+    }
+
+int dp(float n) {
+        return (int)(n * getResources().getDisplayMetrics().density);
+    }
+
+    GradientDrawable bg(int color, int stroke) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(12));
+        d.setStroke(dp(3), stroke);
+        return d;
+    }
 
     @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public void onCreate(Bundle b) {
+        super.onCreate(b);
 
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_FULLSCREEN |
-            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        );
+        getWindow().getDecorView().setSystemUiVisibility(5894);
 
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(50, 35, 50, 30);
-        root.setBackgroundColor(Color.rgb(12, 16, 28));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(1);
+        root.setPadding(dp(36), dp(20), dp(36), dp(20));
+
+        root.setBackground(new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            wallpaperColors()
+        ));
+
+        LinearLayout header = new LinearLayout(this);
 
         TextView title = new TextView(this);
         title.setText("CON TV");
-        title.setTextColor(Color.WHITE);
         title.setTextSize(34);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(title);
+        title.setTextColor(Color.WHITE);
+        header.addView(title,
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextClock clock = new TextClock(this);
+        clock.setFormat24Hour("HH:mm");
+        clock.setFormat12Hour("HH:mm");
+        clock.setTextColor(Color.WHITE);
+        clock.setTextSize(22);
+        header.addView(clock);
+        Button settings = new Button(this);
+        settings.setText("⚙");
+        settings.setTextColor(Color.WHITE);
+        settings.setFocusable(true);
+        settings.setBackground(bg(0xff242424, Color.TRANSPARENT));
+        settings.setOnFocusChangeListener((v, focused) ->
+            v.setBackground(bg(0xff242424,
+                focused ? Color.WHITE : Color.TRANSPARENT)));
+        settings.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+            } catch (Exception e) {
+                Toast.makeText(this, "Cannot open settings", Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams sp =
+            new LinearLayout.LayoutParams(dp(60), dp(44));
+        sp.setMargins(dp(20), 0, 0, 0);
+        header.addView(settings, sp);
+
+
+        
+        Button manage = new Button(this);
+        manage.setText("Apps");
+        manage.setTextColor(Color.WHITE);
+        manage.setFocusable(true);
+        manage.setBackground(bg(0xff242424, Color.TRANSPARENT));
+        manage.setOnFocusChangeListener((v, focused) ->
+            v.setBackground(bg(0xff242424,
+                focused ? Color.WHITE : Color.TRANSPARENT)));
+        manage.setOnClickListener(v -> {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Manage apps")
+                .setItems(new String[]{"Restore all hidden apps"}, (d, w) -> {
+                    android.content.SharedPreferences prefs = getPreferences(0);
+                    android.content.SharedPreferences.Editor editor = prefs.edit();
+                    for (String key : prefs.getAll().keySet()) {
+                        if (key.startsWith("hidden_")) editor.remove(key);
+                    }
+                    editor.apply();
+                    recreate();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+        });
+        header.addView(manage);
+
+        Button wallpaper = new Button(this);
+        wallpaper.setText("Theme");
+        wallpaper.setTextColor(Color.WHITE);
+        wallpaper.setFocusable(true);
+        wallpaper.setBackground(bg(0xff242424, Color.TRANSPARENT));
+
+        wallpaper.setOnFocusChangeListener((v, focused) ->
+            v.setBackground(bg(0xff242424,
+                focused ? Color.WHITE : Color.TRANSPARENT)));
+
+        wallpaper.setOnClickListener(v -> {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Choose wallpaper")
+                .setSingleChoiceItems(new String[]{
+                    "Pure Black",
+                    "Midnight Blue",
+                    "Ocean",
+                    "Purple",
+                    "Graphite", "Dynamic Background"
+                }, getPreferences(0).getInt("wallpaper", 5),
+                (dialog, which) -> {
+                    getPreferences(0).edit()
+                        .putInt("wallpaper", which).apply();
+                    dialog.dismiss();
+                    recreate();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+        });
+
+        header.addView(wallpaper);
+root.addView(header);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("YOUR ENTERTAINMENT");
-        subtitle.setTextColor(Color.LTGRAY);
-        subtitle.setTextSize(14);
+        subtitle.setText("Apps");
+        subtitle.setTextColor(0xffaab5c8);
+        subtitle.setTextSize(13);
+        subtitle.setPadding(0, 0, 0, dp(12));
         root.addView(subtitle);
 
-        TextView appsTitle = new TextView(this);
-        appsTitle.setText("MY APPS");
-        appsTitle.setTextColor(Color.WHITE);
-        appsTitle.setTextSize(20);
-        appsTitle.setPadding(0, 35, 0, 15);
-        root.addView(appsTitle);
+        
+        TextView topShelf = new TextView(this);
+        topShelf.setTextColor(Color.WHITE);
+        topShelf.setTextSize(42);
+        topShelf.setGravity(Gravity.CENTER_VERTICAL);
+        topShelf.setTypeface(
+            android.graphics.Typeface.create(
+                "sans-serif-light", 0));
+        
+        topShelf.setFocusable(false);
+        topShelf.setPadding(dp(20), dp(8), dp(20), dp(8));
+
+        root.addView(topShelf,
+            new LinearLayout.LayoutParams(-1, dp(135)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
+
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(5);
+        grid.setClipChildren(false);
+        grid.setClipToPadding(false);
+        scroll.addView(grid);
+        root.addView(scroll,
+            new LinearLayout.LayoutParams(-1, 0, 1));
+
+        PackageManager pm = getPackageManager();
+        Intent query = new Intent(Intent.ACTION_MAIN);
+        query.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+
+        List<ResolveInfo> apps =
+            pm.queryIntentActivities(query, 0);
+        apps = new ArrayList<>(apps);
+        Collections.sort(apps, (a, appB) -> {
+            boolean fa = getPreferences(0).getBoolean(
+                "fav_" + a.activityInfo.packageName, false);
+            boolean fb = getPreferences(0).getBoolean(
+                "fav_" + appB.activityInfo.packageName, false);
+            if (fa != fb)
+                return Boolean.compare(fb, fa);
+
+            return Integer.compare(
+                getPreferences(0).getInt(
+                    "pos_" + a.activityInfo.packageName, 9999),
+                getPreferences(0).getInt(
+                    "pos_" + appB.activityInfo.packageName, 9999)
+            );
+        });
+
+
+        final ArrayList<ResolveInfo> moveApps = new ArrayList<>(apps);
+        ArrayList<View> tiles = new ArrayList<>();
+        HashSet<String> seen = new HashSet<>();
+
+        int width = (getResources().getDisplayMetrics()
+            .widthPixels - dp(72)) / 5 - dp(16);
+
+        for (ResolveInfo info : apps) {
+
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(getPackageName())) continue;
+            if (!seen.add(pkg)) continue;
+            if (getPreferences(0).getBoolean("hidden_" + pkg, false)) continue;
+
+
+            final Intent launch = new Intent(Intent.ACTION_MAIN);
+            launch.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+            launch.setClassName(pkg, info.activityInfo.name);
+
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(1);
+            tile.setGravity(Gravity.CENTER);
+            tile.setFocusable(true);
+            tile.setClickable(true);
+            tile.setId(View.generateViewId());
+            tile.setBackground(bg(0xff242424, Color.TRANSPARENT));
+
+            
+            ImageView image = new ImageView(this);
+            android.graphics.drawable.Drawable banner = null;
+
+            try {
+                banner = pm.getActivityBanner(
+                    new android.content.ComponentName(
+                        pkg, info.activityInfo.name));
+                if (banner == null)
+                    banner = pm.getApplicationBanner(pkg);
+            } catch (Exception ignored) {}
+
+            if (banner != null) {
+                image.setImageDrawable(banner);
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                tile.addView(image,
+                    new LinearLayout.LayoutParams(-1, -1));
+            } else {
+                image.setImageDrawable(info.loadIcon(pm));
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                tile.addView(image,
+                    new LinearLayout.LayoutParams(width * 3 / 5, width * 5 / 16));
+
+                TextView label = new TextView(this);
+                label.setText(info.loadLabel(pm));
+                label.setTextColor(Color.WHITE);
+                label.setTextSize(13);
+                label.setGravity(Gravity.CENTER);
+                label.setSingleLine(true);
+                tile.addView(label,
+                    new LinearLayout.LayoutParams(-1, -2));
+            }
+
+            tile.setClipToOutline(true);
+            tile.setForeground(new android.graphics.drawable.StateListDrawable() {{
+                GradientDrawable outline = new GradientDrawable();
+                outline.setColor(Color.TRANSPARENT);
+                outline.setCornerRadius(dp(12));
+                outline.setStroke(dp(3), Color.WHITE);
+                addState(new int[]{android.R.attr.state_focused}, outline);
+                addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
+            }});
+
+
+            tile.setOnFocusChangeListener((v, focused) -> {
+                if (focused) {
+                    topShelf.setText(info.loadLabel(pm));
+                    
+                    if (getPreferences(0)
+                        .getInt("wallpaper", 5) == 5) {
+String appPackage = pkg.toLowerCase();
+                    int dynamicColor = 0xff293448;
+
+                    if (appPackage.contains("netflix"))
+                        dynamicColor = 0xff650b19;
+                    else if (appPackage.contains("youtube"))
+                        dynamicColor = 0xff701515;
+                    else if (appPackage.contains("amazon"))
+                        dynamicColor = 0xff075985;
+                    else if (appPackage.contains("stremio"))
+                        dynamicColor = 0xff492080;
+                    else if (appPackage.contains("twitch"))
+                        dynamicColor = 0xff512399;
+                    else if (appPackage.contains("spotify"))
+                        dynamicColor = 0xff125c36;
+
+                    
+                    android.graphics.drawable.Drawable previous =
+                        root.getBackground();
+
+                    GradientDrawable next =
+                        new GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            new int[]{
+                                dynamicColor,
+                                0xff080b12,
+                                0xff000000
+                            });
+
+                    if (previous instanceof
+                        android.graphics.drawable.TransitionDrawable) {
+                        previous = ((android.graphics.drawable.TransitionDrawable)
+                            previous).getDrawable(1);
+                    }
+
+                    if (previous != null) {
+                        android.graphics.drawable.TransitionDrawable transition =
+                            new android.graphics.drawable.TransitionDrawable(
+                                new android.graphics.drawable.Drawable[]{
+                                    previous, next
+                                });
+                        root.setBackground(transition);
+                        transition.startTransition(350);
+                    } else {
+                        root.setBackground(next);
+                    }
+                    }
+
+
+
+                    topShelf.setAlpha(0.3f);
+                    topShelf.animate().alpha(1f)
+                        .setDuration(220).start();
+                }
+
+                v.setBackground(bg(
+                    focused ? 0xff454545 : 0xff242424,
+                    focused ? Color.WHITE : Color.TRANSPARENT
+                ));
+                v.animate()
+                    .scaleX(focused ? 1.08f : 1f)
+                    .scaleY(focused ? 1.08f : 1f)
+                    .setDuration(180).start();
+                v.setTranslationZ(focused ? dp(8) : 0);
+            });
+
+            
+            tile.setOnLongClickListener(v -> {
+                new android.app.AlertDialog.Builder(this)
+                    .setTitle(info.loadLabel(pm))
+                    
+                    .setItems(new String[]{
+                        getPreferences(0).getBoolean("fav_" + pkg, false)
+                            ? "Remove from favorites"
+                            : "Add to favorites",
+                        "Move app", "Hide app"
+                    }, (dialog, which) -> {
+                        if (which == 0) {
+                            boolean fav = getPreferences(0)
+                                .getBoolean("fav_" + pkg, false);
+                            getPreferences(0).edit()
+                                .putBoolean("fav_" + pkg, !fav).apply();
+                            recreate();
+                            return;
+                        }
+
+                        
+                if (which == 1) {
+                    ArrayList<String> packages = new ArrayList<>();
+                    ArrayList<String> names = new ArrayList<>();
+
+                    boolean favorite = getPreferences(0)
+                        .getBoolean("fav_" + pkg, false);
+
+                    for (ResolveInfo item : moveApps) {
+                        String id = item.activityInfo.packageName;
+                        if (id.equals(getPackageName())) continue;
+                        if (packages.contains(id)) continue;
+                        if (getPreferences(0).getBoolean(
+                            "hidden_" + id, false)) continue;
+                        if (getPreferences(0).getBoolean(
+                            "fav_" + id, false) != favorite) continue;
+
+                        packages.add(id);
+                        names.add(item.loadLabel(pm).toString());
+                    }
+
+                    String[] positions = new String[names.size()];
+                    for (int i = 0; i < names.size(); i++)
+                        positions[i] = (i + 1) + ". " + names.get(i);
+
+                    new android.app.AlertDialog.Builder(this)
+                        .setTitle("Move app to position")
+                        .setItems(positions, (d, position) -> {
+                            packages.remove(pkg);
+                            packages.add(position, pkg);
+
+                            android.content.SharedPreferences.Editor editor =
+                                getPreferences(0).edit();
+
+                            for (int i = 0; i < packages.size(); i++)
+                                editor.putInt("pos_" + packages.get(i), i);
+
+                            editor.apply();
+                            recreate();
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+                    return;
+                }
+
+                getPreferences(0).edit()
+                            .putBoolean("hidden_" + pkg, true).apply();
+                        recreate();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+                return true;
+            });
+
+tile.setOnClickListener(v -> {
+                try {
+                    startActivity(launch);
+                } catch (Exception e) {
+                    Toast.makeText(this,
+                        "Cannot open app", Toast.LENGTH_SHORT).show();
+                }
+            });
+
+            int i = tiles.size();
+            GridLayout.LayoutParams p =
+                new GridLayout.LayoutParams(
+                    GridLayout.spec(i / 5),
+                    GridLayout.spec(i % 5));
+
+            p.width = width;
+            p.height = width * 9 / 16;
+            p.setMargins(dp(8), dp(8), dp(8), dp(8));
+
+            grid.addView(tile, p);
+            tiles.add(tile);
+        }
+
+        for (int i = 0; i < tiles.size(); i++) {
+            View v = tiles.get(i);
+            if (i % 5 > 0)
+                v.setNextFocusLeftId(tiles.get(i-1).getId());
+            if (i % 5 < 4 && i+1 < tiles.size())
+                v.setNextFocusRightId(tiles.get(i+1).getId());
+            if (i >= 5)
+                v.setNextFocusUpId(tiles.get(i-5).getId());
+            if (i+5 < tiles.size())
+                v.setNextFocusDownId(tiles.get(i+5).getId());
+        }
 
         setContentView(root);
-        showApps();
-    }
 
-    private void showApps() {
-        PackageManager pm = getPackageManager();
-        Intent intent = new Intent(Intent.ACTION_MAIN);
-        intent.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-
-        for (ResolveInfo info : pm.queryIntentActivities(intent, 0)) {
-            final Intent launch = pm.getLaunchIntentForPackage(
-                info.activityInfo.packageName
-            );
-
-            if (launch == null) continue;
-
-            TextView app = new TextView(this);
-            app.setText("   " + info.loadLabel(pm).toString());
-            app.setTextColor(Color.WHITE);
-            app.setTextSize(22);
-            app.setFocusable(true);
-            app.setFocusableInTouchMode(true);
-            app.setPadding(20, 18, 20, 18);
-            app.setBackgroundColor(Color.rgb(30, 38, 58));
-
-            app.setOnClickListener(v -> startActivity(launch));
-
-            LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(-1, -2);
-            params.setMargins(0, 6, 0, 6);
-            root.addView(app, params);
+        if (!tiles.isEmpty()) {
+            tiles.get(0).post(() -> tiles.get(0).requestFocus());
         }
     }
 }
